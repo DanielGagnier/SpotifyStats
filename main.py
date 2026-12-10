@@ -29,14 +29,15 @@ async def get_songs(artist_name: str | None = None):
 @app.get("/songs/{song_id}")
 async def get_song(song_id: int):
     # This is a placeholder for fetching a specific song by its ID
-    song = [
-        target_song for target_song in [
-            {"id": 1, "title": "Song A", "artist": "Artist A"},
-            {"id": 2, "title": "Song B", "artist": "Artist B"},
-            {"id": 3, "title": "Song C", "artist": "Artist C"},
-        ]
-        if target_song["id"] == song_id
-    ]
+    song = []
+
+    for target_song in [
+        {"id": 1, "title": "Song A", "artist": "Artist A"},
+        {"id": 2, "title": "Song B", "artist": "Artist B"},
+        {"id": 3, "title": "Song C", "artist": "Artist C"},
+    ]:
+        if target_song["id"] == song_id:
+            song.append(target_song)
     if not song:
         raise HTTPException(status_code=404, detail="Song not found")
     return {"song": song[0]}
