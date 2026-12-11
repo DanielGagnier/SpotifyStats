@@ -1,6 +1,12 @@
-from fastapi import FastAPI
 from pydantic import BaseModel
+
 from fastapi import HTTPException
+from fastapi import FastAPI, Depends
+
+from sqlalchemy.orm import Session
+
+from database import get_db
+from models import TestSong
 
 class Song(BaseModel):
     title: str
@@ -18,16 +24,9 @@ async def root():
     return {"message": "Hello, World!"}
 
 @app.get("/songs")
-async def get_songs(artist_name: str | None = None):
-    # This is a placeholder for fetching songs from a database or an external API
-    print("During GET:", songs)
-    if artist_name is not None:
-        song = []
-        for target_song in songs:
-            if target_song["artist"].lower() == artist_name.lower():
-                song.append(target_song)
-        return {"songs": song}
-    return {"songs": songs}
+def get_songs(db: Session = Depends(get_db)):
+    songs = db.query(TestSong).all()
+    return songs
 
 @app.get("/songs/{song_id}")
 async def get_song(song_id: int):
