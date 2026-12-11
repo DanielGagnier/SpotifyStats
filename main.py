@@ -1,5 +1,3 @@
-from pydantic import BaseModel
-
 from fastapi import HTTPException
 from fastapi import FastAPI, Depends
 
@@ -7,57 +5,40 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import TestSong
-
-class Song(BaseModel):
-    title: str
-    artist: str
+from schemas import SongResponse
+from schemas import SongCreate
 
 app = FastAPI()
-
-songs = [
-        {"id": 1, "title": "Song A", "artist": "Artist A"},
-        {"id": 2, "title": "Song B", "artist": "Artist B"},
-        {"id": 3, "title": "Song C", "artist": "Artist C"},]
 
 @app.get("/")
 async def root():
     return {"message": "Hello, World!"}
 
-@app.get("/songs")
+@app.get("/songs", response_model=list[SongResponse])
 def get_songs(db: Session = Depends(get_db)):
     songs = db.query(TestSong).all()
     return songs
 
-@app.get("/songs/{song_id}")
-async def get_song(song_id: int):
-    # This is a placeholder for fetching a specific song by its ID
-    song = []
-
-    for target_song in songs:
-        if target_song["id"] == song_id:
-            song.append(target_song)
-    if not song:
+@app.get("/songs/{song_id}", response_model=SongResponse)
+async def get_song(song_id: int, db: Session = Depends(get_db)):
+    db_song = db.query(TestSong).filter(TestSong.id == song_id).first()
+    if db_song is None:
         raise HTTPException(status_code=404, detail="Song not found")
-    return {"song": song[0]}
+    return db_song
 
-@app.post("/songs")
-async def create_song(song: Song):
-    # This is a placeholder for creating a new song
-    new_song = {"id": max([s["id"] for s in songs]) + 1, "title": song.title, "artist": song.artist}
-    songs.append(new_song)
-    print("After POST:", songs)
-    return {"message": "Song created successfully", "song": new_song}
+@app.post("/songs", response_model=SongResponse)
+def create_song(song: SongCreate, db: Session = Depends(get_db)):
+    db_song = TestSong(**song.model_dump())  # Convert Pydantic model to dictionary and unpack it
+    db.add(db_song)
+    db.commit()
+    db.refresh(db_song)
+    return db_song
 
 @app.delete("/songs/{song_id}")
-async def delete_song(song_id: int):
-    # This is a placeholder for deleting a song by its ID
-    song = []
-
-    for target_song in songs:
-        if target_song["id"] == song_id:
-            song.append(target_song)
-    if not song:
+async def delete_song(song_id: int, db: Session = Depends(get_db)):
+    db_song = db.query(TestSong).filter(TestSong.id == song_id).first()
+    if db_song is None:
         raise HTTPException(status_code=404, detail="Song not found")
-    songs.remove(song[0])
-    print("After DELETE:", songs)
+    db.delete(db_song)
+    db.commit()
     return {"message": "Song deleted successfully"}
