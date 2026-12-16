@@ -1,11 +1,11 @@
 import json
 
-from database import SessionLocal
-from models import Track
+from backend.database import SessionLocal
+from backend.models import Track
 
 db = SessionLocal()
 
-with open("sample_history.json", "r") as f:
+with open("sample_data/sample_history.json", "r") as f:
     data = json.load(f)
 
 unique_tracks = {}

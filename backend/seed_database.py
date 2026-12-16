@@ -1,5 +1,5 @@
-from database import SessionLocal
-from models import TestSong
+from backend.database import SessionLocal
+from backend.models import TestSong
 
 db = SessionLocal()
 

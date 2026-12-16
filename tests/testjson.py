@@ -1,6 +1,6 @@
 import json
 
-with open("sample_history.json", "r") as f:
+with open("sample_data/sample_history.json", "r") as f:
     data = json.load(f)
 
 num_none_tracks = 0

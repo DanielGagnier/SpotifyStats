@@ -1,5 +1,5 @@
-from database import SessionLocal
-from models import Track, ListeningEvent
+from backend.database import SessionLocal
+from backend.models import Track, ListeningEvent
 from sqlalchemy import func
 
 db = SessionLocal()

@@ -3,10 +3,10 @@ from fastapi import FastAPI, Depends
 
 from sqlalchemy.orm import Session
 
-from database import get_db
-from models import TestSong
-from schemas import SongResponse
-from schemas import SongCreate
+from backend.database import get_db
+from backend.models import TestSong
+from backend.schemas import SongResponse
+from backend.schemas import SongCreate
 
 app = FastAPI()
 
