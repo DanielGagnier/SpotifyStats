@@ -20,13 +20,13 @@ def get_songs(db: Session = Depends(get_db)):
     return songs
 
 @app.get("/songs/{song_id}", response_model=SongResponse)
-async def get_song(song_id: int, db: Session = Depends(get_db)):
+def get_song(song_id: int, db: Session = Depends(get_db)):
     db_song = db.query(TestSong).filter(TestSong.id == song_id).first()
     if db_song is None:
         raise HTTPException(status_code=404, detail="Song not found")
     return db_song
 
-@app.post("/songs", response_model=SongResponse)
+@app.post("/songs", response_model=SongCreate)
 def create_song(song: SongCreate, db: Session = Depends(get_db)):
     db_song = TestSong(**song.model_dump())  # Convert Pydantic model to dictionary and unpack it
     db.add(db_song)
@@ -35,7 +35,7 @@ def create_song(song: SongCreate, db: Session = Depends(get_db)):
     return db_song
 
 @app.delete("/songs/{song_id}")
-async def delete_song(song_id: int, db: Session = Depends(get_db)):
+def delete_song(song_id: int, db: Session = Depends(get_db)):
     db_song = db.query(TestSong).filter(TestSong.id == song_id).first()
     if db_song is None:
         raise HTTPException(status_code=404, detail="Song not found")
