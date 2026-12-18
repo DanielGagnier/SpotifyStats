@@ -11,10 +11,7 @@ def import_spotify_history(json_file_path, db):
     if not isinstance(data, list):
         raise ValueError("Invalid JSON format: Expected a list of listening events.")
 
-    # Every event must be a dictionary
-    # ms_played must be a non-negative integer
-    # ts must be a string and a valid ISO 8601 timestamp
-    # track_uri, track name, and artist_name must be nonempty strings
+    # Validate each listening event
     for event in data:
         if not isinstance(event, dict):
             raise ValueError("Each listening event must be an object.")
@@ -44,7 +41,7 @@ def import_spotify_history(json_file_path, db):
                 unique_tracks[track_uri] = {
                     "title": event["master_metadata_track_name"],
                     "artist": event["master_metadata_album_artist_name"],
-                    "album": event["master_metadata_album_album_name"],
+                    "album": event.get("master_metadata_album_album_name"), # album name may not be present in all events
                 }
 
         tracks_by_uri = {}
