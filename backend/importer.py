@@ -1,10 +1,10 @@
 import json
 
-from backend.models import ListeningEvent, Track
+from backend.models import ListeningEvent, Track, HistoricalImport
 
 from datetime import datetime
 
-def import_spotify_history(json_file_path, db):
+def import_spotify_history(json_file_path, db, user_id):
 
     with open(json_file_path, "r") as f:
         data = json.load(f)
@@ -70,8 +70,16 @@ def import_spotify_history(json_file_path, db):
                     track=track,
                     timestamp=datetime.fromisoformat(event["ts"].replace("Z", "+00:00")),
                     ms_played=event["ms_played"],
+                    user_id=user_id,
                 )
                 db.add(listening_event)
+                
+        historical_import = HistoricalImport(
+            user_id=user_id,
+            total_events=len(data)
+        )
+        db.add(historical_import)
+
         db.commit()
     except Exception:
         db.rollback()

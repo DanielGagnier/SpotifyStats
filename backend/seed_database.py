@@ -1,15 +1,10 @@
 from backend.database import SessionLocal
-from backend.models import TestSong
+from backend.models import User
 
 db = SessionLocal()
 
-song = TestSong(
-    title="Blinding Lights",
-    artist="The Weeknd",
-    album="After Hours",
-    release_year=2020
-)
+user = User()
 
-db.add(song)
+db.add(user)
 db.commit()
 db.close()

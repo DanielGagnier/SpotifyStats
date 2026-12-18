@@ -4,7 +4,7 @@ import json
 import pytest
 
 from backend.importer import import_spotify_history
-from backend.models import Track, ListeningEvent
+from backend.models import HistoricalImport, Track, ListeningEvent
 
 from sqlalchemy.exc import DataError
 
@@ -43,7 +43,7 @@ def test_rejects_invalid_top_level_data(tmp_path, invalid_data):
     json_file = write_json(tmp_path, invalid_data)
 
     with pytest.raises(ValueError, match="Expected a list"):
-        import_spotify_history(json_file, None)
+        import_spotify_history(json_file, None, None)
 
 
 def test_rejects_malformed_json(tmp_path):
@@ -51,14 +51,14 @@ def test_rejects_malformed_json(tmp_path):
     json_file.write_text("{invalid json", encoding="utf-8")
 
     with pytest.raises(json.JSONDecodeError):
-        import_spotify_history(json_file, None)
+        import_spotify_history(json_file, None, None)
 
 
 def test_rejects_non_object_event(tmp_path):
     json_file = write_json(tmp_path, ["not an object"])
 
     with pytest.raises(ValueError, match="must be an object"):
-        import_spotify_history(json_file, None)
+        import_spotify_history(json_file, None, None)
 
 
 @pytest.mark.parametrize(
@@ -78,7 +78,7 @@ def test_rejects_missing_required_fields(tmp_path, field, message):
     json_file = write_json(tmp_path, [event])
 
     with pytest.raises(ValueError, match=message):
-        import_spotify_history(json_file, None)
+        import_spotify_history(json_file, None, None)
 
 
 @pytest.mark.parametrize(
@@ -104,17 +104,17 @@ def test_rejects_invalid_field_values(
     json_file = write_json(tmp_path, [event])
 
     with pytest.raises(ValueError, match=message):
-        import_spotify_history(json_file, None)
+        import_spotify_history(json_file, None, None)
 
 
 # -------------------------
 # Database import tests
 # -------------------------
 
-def test_imports_track_and_listening_event(db_session, tmp_path):
+def test_imports_track_and_listening_event(db_session, tmp_path, user):
     json_file = write_json(tmp_path, [valid_event()])
 
-    import_spotify_history(json_file, db_session)
+    import_spotify_history(json_file, db_session, user.id)
 
     tracks = db_session.query(Track).all()
     events = db_session.query(ListeningEvent).all()
@@ -131,7 +131,7 @@ def test_imports_track_and_listening_event(db_session, tmp_path):
     assert events[0].ms_played == 225989
 
 
-def test_deduplicates_tracks(db_session, tmp_path):
+def test_deduplicates_tracks(db_session, tmp_path, user):
     first_event = valid_event()
 
     second_event = valid_event()
@@ -140,13 +140,13 @@ def test_deduplicates_tracks(db_session, tmp_path):
 
     json_file = write_json(tmp_path, [first_event, second_event])
 
-    import_spotify_history(json_file, db_session)
+    import_spotify_history(json_file, db_session, user.id)
 
     assert db_session.query(Track).count() == 1
     assert db_session.query(ListeningEvent).count() == 2
 
 
-def test_reuses_existing_track(db_session, tmp_path):
+def test_reuses_existing_track(db_session, tmp_path, user):
     existing_track = Track(
         spotify_track_uri="spotify:track:123",
         title="Test Song",
@@ -159,7 +159,7 @@ def test_reuses_existing_track(db_session, tmp_path):
 
     json_file = write_json(tmp_path, [valid_event()])
 
-    import_spotify_history(json_file, db_session)
+    import_spotify_history(json_file, db_session, user.id)
 
     assert db_session.query(Track).count() == 1
     assert db_session.query(ListeningEvent).count() == 1
@@ -168,7 +168,7 @@ def test_reuses_existing_track(db_session, tmp_path):
     assert event.track_id == existing_track.id
 
 
-def test_imports_multiple_tracks(db_session, tmp_path):
+def test_imports_multiple_tracks(db_session, tmp_path, user):
     first_event = valid_event()
 
     second_event = valid_event()
@@ -178,7 +178,7 @@ def test_imports_multiple_tracks(db_session, tmp_path):
 
     json_file = write_json(tmp_path, [first_event, second_event])
 
-    import_spotify_history(json_file, db_session)
+    import_spotify_history(json_file, db_session, user.id)
 
     tracks = db_session.query(Track).all()
     events = db_session.query(ListeningEvent).all()
@@ -190,13 +190,13 @@ def test_imports_multiple_tracks(db_session, tmp_path):
     assert titles == {"Test Song", "Another Song"}
 
 
-def test_imports_event_without_album(db_session, tmp_path):
+def test_imports_event_without_album(db_session, tmp_path, user):
     event = valid_event()
     event.pop("master_metadata_album_album_name")
 
     json_file = write_json(tmp_path, [event])
 
-    import_spotify_history(json_file, db_session)
+    import_spotify_history(json_file, db_session, user.id)
 
     track = db_session.query(Track).first()
 
@@ -208,19 +208,19 @@ def test_imports_event_without_album(db_session, tmp_path):
 # Transaction behavior tests
 # -------------------------
 
-def test_invalid_import_does_not_modify_database(db_session, tmp_path):
+def test_invalid_import_does_not_modify_database(db_session, tmp_path, user):
     event = valid_event()
     event["ms_played"] = -1
 
     json_file = write_json(tmp_path, [event])
 
     with pytest.raises(ValueError):
-        import_spotify_history(json_file, db_session)
+        import_spotify_history(json_file, db_session, user.id)
 
     assert db_session.query(Track).count() == 0
     assert db_session.query(ListeningEvent).count() == 0
 
-def test_rolls_back_database_changes_on_import_failure(db_session, tmp_path):
+def test_rolls_back_database_changes_on_import_failure(db_session, tmp_path, user):
     first_event = valid_event()
 
     second_event = valid_event()
@@ -233,7 +233,40 @@ def test_rolls_back_database_changes_on_import_failure(db_session, tmp_path):
     json_file = write_json(tmp_path, [first_event, second_event])
 
     with pytest.raises(DataError):
-        import_spotify_history(json_file, db_session)
+        import_spotify_history(json_file, db_session, user.id)
 
     assert db_session.query(Track).count() == 0
     assert db_session.query(ListeningEvent).count() == 0
+
+def test_creates_historical_import_record(tmp_path, db_session, user):
+    data = [valid_event(), valid_event()]
+    json_file = write_json(tmp_path, data)
+
+    import_spotify_history(json_file, db_session, user.id)
+
+    historical_import = db_session.query(HistoricalImport).filter_by(
+        user_id=user.id
+    ).first()
+
+    assert historical_import is not None
+    assert historical_import.user_id == user.id
+    assert historical_import.total_events == 2
+    assert historical_import.imported_at is not None
+
+def test_rejects_second_historical_import(tmp_path, db_session, user):
+    first_file = write_json(tmp_path, [valid_event()])
+    import_spotify_history(first_file, db_session, user.id)
+
+    second_file = tmp_path / "second_history.json"
+    second_file.write_text(json.dumps([valid_event()]), encoding="utf-8")
+
+    with pytest.raises(Exception):
+        import_spotify_history(second_file, db_session, user.id)
+
+    assert db_session.query(HistoricalImport).filter_by(
+        user_id=user.id
+    ).count() == 1
+
+    assert db_session.query(ListeningEvent).filter_by(
+        user_id=user.id
+    ).count() == 1

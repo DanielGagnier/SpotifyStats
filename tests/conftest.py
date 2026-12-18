@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker
 
-from backend.models import Base
+from backend.models import Base, User
 
 
 load_dotenv()
@@ -97,3 +97,11 @@ def db_session(test_engine, create_test_tables):
 
     finally:
         db.close()
+
+@pytest.fixture
+def user(db_session):
+    user = User()
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
